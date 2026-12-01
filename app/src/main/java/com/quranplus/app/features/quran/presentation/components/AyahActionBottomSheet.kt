@@ -215,7 +215,8 @@ fun AyahActionBottomSheet(
                     text = TajwidParser.buildColoredAyahText(
                         arabicText = ayah.textArabic,
                         tajwidTags = ayah.tajwidTags,
-                        enableTajwid = true
+                        enableTajwid = true,
+                        baseTextColor = MaterialTheme.colorScheme.onSurface
                     ),
                     style = getQuranArabicStyle(22f),
                     textAlign = TextAlign.End,

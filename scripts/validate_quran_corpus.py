@@ -377,10 +377,125 @@ def validate(database_path: Path) -> dict[str, object]:
     }
 
 
+def is_non_waqaf_combining(ch: str) -> bool:
+    return unicodedata.category(ch)[0] == "M" and ch not in {"ۖ", "ۗ", "ۘ", "ۙ", "ۚ", "ۛ", "ۜ", "۩", "۝", "۞", "\u06E9", "\u08D6"}
+
+
+def snap_range_to_grapheme_cluster(value: str, raw_start: int, raw_end: int) -> tuple[int, int] | None:
+    if not value:
+        return None
+    start = max(0, min(raw_start, len(value)))
+    end = max(start, min(raw_end, len(value)))
+    if start >= end:
+        return None
+    has_base = any(
+        not is_non_waqaf_combining(ch) and not ch.isspace() and ch != "\u200c"
+        for ch in value[start:end]
+    )
+    if has_base:
+        while start < end and (is_non_waqaf_combining(value[start]) or value[start].isspace()):
+            start += 1
+    else:
+        while (
+            start > 0
+            and is_non_waqaf_combining(value[start])
+            and not value[start - 1].isspace()
+            and value[start - 1] not in {"ۖ", "ۗ", "ۘ", "ۙ", "ۚ", "ۛ", "ۜ", "۩", "۝", "۞", "\u06E9", "\u08D6"}
+        ):
+            start -= 1
+    while end < len(value) and is_non_waqaf_combining(value[end]):
+        end += 1
+    return (start, end) if start < end else None
+
+
+def validate_arabic_integrity(database_path: Path) -> dict[str, object]:
+    root = Path(__file__).resolve().parents[1]
+    font_path = root / "app/src/main/res/font/noto_naskh_arabic_ui.ttf"
+    type_kt = root / "app/src/main/java/com/quranplus/app/core/ui/theme/Type.kt"
+    connection = sqlite3.connect(database_path)
+    connection.row_factory = sqlite3.Row
+    try:
+        ayahs = connection.execute(
+            "SELECT surah_id, ayah_number, text_arabic, tajwid_tags "
+            "FROM ayahs ORDER BY surah_id, ayah_number"
+        ).fetchall()
+        wbw_2_285 = connection.execute(
+            "SELECT word_index, text_arabic FROM word_by_word "
+            "WHERE surah_id = 2 AND ayah_number = 285 ORDER BY word_index"
+        ).fetchall()
+    finally:
+        connection.close()
+
+    issues: list[dict[str, object]] = []
+    if not font_path.is_file():
+        issues.append({"type": "missing_arabic_font", "path": str(font_path)})
+    if not type_kt.is_file() or "noto_naskh_arabic_ui" not in type_kt.read_text(encoding="utf-8"):
+        issues.append({"type": "type_kt_font_mismatch", "path": str(type_kt)})
+
+    replacement_chars = 0
+    bidi_controls = 0
+    vowel_before_shadda = 0
+    snapped_cluster_failures = 0
+    total_snapped_spans = 0
+    baqarah_285_ok = False
+
+    for row in ayahs:
+        text = row["text_arabic"] or ""
+        tags = row["tajwid_tags"] or ""
+        if "\ufffd" in text:
+            replacement_chars += 1
+        for i, ch in enumerate(text):
+            if ord(ch) in (0x200E, 0x200F, 0x202A, 0x202B, 0x202C, 0x202D, 0x202E):
+                bidi_controls += 1
+            if i > 0 and ch == "\u0651" and text[i - 1] in "\u064E\u064F\u0650\u064B\u064C\u064D\u0670":
+                vowel_before_shadda += 1
+        if row["surah_id"] == 2 and row["ayah_number"] == 285:
+            baqarah_285_ok = ("رَّبِّهِۦ" in text and "نُفَرِّقُ" in text)
+        if tags:
+            parsed, _, malformed, _, spans = parse_markup(tags)
+            if malformed:
+                issues.append({"type": "malformed_markup", "surah": row["surah_id"], "ayah": row["ayah_number"]})
+            for _, raw_s, raw_e in spans:
+                snapped = snap_range_to_grapheme_cluster(parsed, raw_s, raw_e)
+                if snapped is None:
+                    snapped_cluster_failures += 1
+                else:
+                    s, e = snapped
+                    total_snapped_spans += 1
+                    if is_non_waqaf_combining(parsed[s]) or (e < len(parsed) and is_non_waqaf_combining(parsed[e])):
+                        snapped_cluster_failures += 1
+
+    wbw_words = [r["text_arabic"] for r in wbw_2_285]
+    if not any("رَّبِّهِۦ" == w for w in wbw_words) or not any("نُفَرِّقُ" == w for w in wbw_words):
+        issues.append({"type": "wbw_2_285_target_missing"})
+
+    valid = (
+        len(ayahs) == EXPECTED_AYAHS
+        and not issues
+        and replacement_chars == 0
+        and bidi_controls == 0
+        and vowel_before_shadda == 0
+        and snapped_cluster_failures == 0
+        and baqarah_285_ok
+    )
+    return {
+        "arabic_integrity_status": "valid" if valid else "blocked",
+        "ayah_count": len(ayahs),
+        "total_snapped_spans": total_snapped_spans,
+        "snapped_cluster_failures": snapped_cluster_failures,
+        "replacement_chars": replacement_chars,
+        "bidi_controls": bidi_controls,
+        "vowel_before_shadda": vowel_before_shadda,
+        "baqarah_285_verified": baqarah_285_ok,
+        "issues": issues,
+    }
+
+
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("database", type=Path, nargs="?", default=Path("app/src/main/assets/databases/quranplus.db"))
     parser.add_argument("--surah-meanings-only", action="store_true")
+    parser.add_argument("--arabic-integrity", action="store_true")
     args = parser.parse_args()
     db_path = args.database.resolve()
     if args.surah_meanings_only:
@@ -397,6 +512,12 @@ def main() -> None:
             "issues": meaning_issues,
         }, ensure_ascii=False, indent=2))
         if count != 114 or meaning_issues:
+            raise SystemExit(2)
+        return
+    if args.arabic_integrity:
+        report = validate_arabic_integrity(db_path)
+        print(json.dumps(report, ensure_ascii=False, indent=2))
+        if report["arabic_integrity_status"] != "valid":
             raise SystemExit(2)
         return
     result = validate(db_path)

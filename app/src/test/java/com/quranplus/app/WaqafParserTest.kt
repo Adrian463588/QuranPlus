@@ -142,4 +142,15 @@ class WaqafParserTest {
         val result = WaqafParser.formatAyahTextWithEndMarker("عَظِيمٌۭ ࣖ", 7)
         assertEquals("عَظِيمٌۭ (٧) ع ", result)
     }
+
+    @Test
+    fun GIVEN_arabicWordContainingLetterAin_WHEN_annotatingMarkers_THEN_doesNotMisclassifyAinAsRuku() {
+        val text = AnnotatedString("سَمِعْنَا وَأَطَعْنَا (٢٨٥) ع ")
+        val annotated = WaqafParser.annotateWaqafMarkers(text)
+        val waqafAnns = annotated.getStringAnnotations(WaqafParser.WAQAF_ANNOTATION, 0, annotated.length)
+
+        assertEquals(1, waqafAnns.size)
+        assertEquals("ع", waqafAnns.single().item)
+        assertEquals(text.text.lastIndexOf('ع'), waqafAnns.single().start)
+    }
 }

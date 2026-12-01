@@ -25,6 +25,10 @@ jobs:
           cache: gradle
       - name: Check reviewed Arabic and Latin corpus
         run: python3 scripts/validate_dzikir_corpus.py
+      - name: Check Quran Arabic integrity, cluster spans, and 114 Surah meanings
+        run: |
+          python3 scripts/validate_quran_corpus.py --arabic-integrity
+          python3 scripts/validate_quran_corpus.py --surah-meanings-only
       - name: Check content-bound hadith numbering
         run: python3 scripts/validate_hadith_numbering.py
       - name: Check canonical hadith corpus and HF-001..HF-005 fixtures

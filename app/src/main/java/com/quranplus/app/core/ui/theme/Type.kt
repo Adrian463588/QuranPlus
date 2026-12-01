@@ -98,6 +98,10 @@ val QuranPlusTypography = Typography(
 )
 
 val QuranFontFamily = FontFamily(
+    Font(R.font.noto_naskh_arabic_ui, FontWeight.Normal)
+)
+
+val KitabFontFamily = FontFamily(
     Font(R.font.kitab, FontWeight.Normal)
 )
 

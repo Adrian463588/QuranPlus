@@ -1,5 +1,6 @@
 package com.quranplus.app
 
+import androidx.compose.ui.graphics.Color
 import com.quranplus.app.core.utils.TajwidParser
 import com.quranplus.app.core.utils.TajwidTagCatalog
 import org.junit.Assert.assertEquals
@@ -191,5 +192,86 @@ class TajwidParserTest {
         assertNotNull(annotated)
         val tajwidAnnotations = annotated.getStringAnnotations(TajwidParser.TAJWID_ANNOTATION, 0, annotated.length)
         assertTrue("Tajweed annotations should not be empty for Surah 2:4", tajwidAnnotations.isNotEmpty())
+    }
+
+    @Test
+    fun GIVEN_alBaqarah285_WHEN_buildColoredAyahText_THEN_preservesRabbihiNufarriquCodepointsAndAtomicClusters() {
+        val display285 = "ءَامَنَ ٱلرَّسُولُ بِمَآ أُنزِلَ إِلَيْهِ مِن رَّبِّهِۦ وَٱلْمُؤْمِنُونَ ۚ كُلٌّ ءَامَنَ بِٱللَّهِ وَمَلَٰٓئِكَتِهِۦ وَكُتُبِهِۦ وَرُسُلِهِۦ لَا نُفَرِّقُ بَيْنَ أَحَدٍ مِّن رُّسُلِهِۦ ۚ وَقَالُوا۟ سَمِعْنَا وَأَطَعْنَا ۖ غُفْرَانَكَ رَبَّنَا وَإِلَيْكَ ٱلْمَصِيرُ"
+        val tags285 = "ءَامَنَ [h:1708[ٱ][l[ل]رَّسُولُ بِم[o[َآ] أُ[f:17[نز]ِلَ إِلَيْهِ م[u:192[ِن ر]َّبِّه[n[ِۦ] وَ[h:1709[ٱ]لْمُؤْمِنُونَ‌ۚ كُلٌّ ءَامَنَ بِ[h:32[ٱ]للَّهِ وَمَلَ[o[ـٰٓ]ئِكَتِه[n[ِۦ] وَكُتُبِه[n[ِۦ] وَرُسُلِه[n[ِۦ] لَا نُفَرِّقُ بَيْنَ أَحَ[a:1710[دٍ م]ّ[u:1711[ِن ر]ُّسُلِه[n[ِۦ]‌ۚ وَقَالُو[s[اْ] سَمِعْنَا وَأَطَعْنَا‌ۖ غُفْرَانَكَ رَبَّنَا وَإِلَيْكَ [h:1712[ٱ]لْمَص[p[ِي]رُ"
+
+        val colored = TajwidParser.buildColoredAyahText(display285, tags285, enableTajwid = true)
+        val plain = TajwidParser.buildColoredAyahText(display285, tags285, enableTajwid = false)
+
+        // Core text preservation invariant
+        assertEquals(display285, colored.text)
+        assertEquals(display285, plain.text)
+        assertTrue(colored.text.contains("رَّبِّهِۦ"))
+        assertTrue(colored.text.contains("نُفَرِّقُ"))
+
+        // No span or annotation may start on or cut off combining harakat from their host consonant
+        colored.spanStyles.forEach { span ->
+            if (!(span.start == 0 && span.end == colored.text.length)) {
+                assertFalse(
+                    "Span starts inside combining cluster at ${span.start}: '${colored.text.substring(span.start, span.end)}'",
+                    isNonWaqafCombining(colored.text[span.start])
+                )
+                if (span.end < colored.text.length) {
+                    assertFalse(
+                        "Span ends before trailing harakat at ${span.end}: '${colored.text.substring(span.start, span.end)}'",
+                        isNonWaqafCombining(colored.text[span.end])
+                    )
+                }
+            }
+        }
+        colored.getStringAnnotations(TajwidParser.TAJWID_ANNOTATION, 0, colored.length).forEach { ann ->
+            assertFalse(
+                "Annotation '${ann.item}' starts on combining mark at ${ann.start}",
+                isNonWaqafCombining(colored.text[ann.start])
+            )
+            if (ann.end < colored.text.length) {
+                assertFalse(
+                    "Annotation '${ann.item}' splits before trailing harakat at ${ann.end}",
+                    isNonWaqafCombining(colored.text[ann.end])
+                )
+            }
+        }
+
+        // Specifically verify 'مِن رَّ' keeps 'رَّ' intact and 'مَلَٰٓ' keeps 'لَٰٓ' intact
+        val idghamSpans = colored.getStringAnnotations(TajwidParser.TAJWID_ANNOTATION, 0, colored.length)
+            .filter { it.item == TajwidParser.TajwidType.IDGHAM_BILAGHUNNAH.name }
+        assertTrue(
+            "مِن رَّ span must include trailing shaddah+fatha on رَّ",
+            idghamSpans.any { colored.text.substring(it.start, it.end) == "ن رَّ" }
+        )
+        val malaikahSpan = colored.getStringAnnotations(TajwidParser.TAJWID_ANNOTATION, 0, colored.length)
+            .first { colored.text.substring(it.start, it.end).contains("ٰٓ") }
+        assertEquals("لَٰٓ", colored.text.substring(malaikahSpan.start, malaikahSpan.end))
+    }
+
+    @Test
+    fun GIVEN_disabledTajwidAndExplicitBaseTextColor_WHEN_buildColoredAyahText_THEN_appliesBaseTextColorSpan() {
+        val sample = "رَّبِّهِۦ نُفَرِّقُ"
+        val annotated = TajwidParser.buildColoredAyahText(
+            arabicText = sample,
+            tajwidTags = null,
+            enableTajwid = false,
+            baseTextColor = Color.White
+        )
+
+        assertEquals(sample, annotated.text)
+        assertTrue(
+            "Disabled Tajwid output must still carry baseTextColor so ClickableText remains visible in dark mode",
+            annotated.spanStyles.any {
+                it.start == 0 && it.end == sample.length && it.item.color == Color.White
+            }
+        )
+    }
+
+    private fun isNonWaqafCombining(ch: Char): Boolean {
+        val type = Character.getType(ch)
+        val isCombining = type == Character.NON_SPACING_MARK.toInt() ||
+            type == Character.COMBINING_SPACING_MARK.toInt() ||
+            type == Character.ENCLOSING_MARK.toInt()
+        return isCombining && ch !in setOf('ۖ', 'ۗ', 'ۘ', 'ۙ', 'ۚ', 'ۛ', 'ۜ', '۩', '۝', '۞')
     }
 }

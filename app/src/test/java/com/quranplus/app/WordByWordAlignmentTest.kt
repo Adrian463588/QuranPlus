@@ -68,6 +68,28 @@ class WordByWordAlignmentTest {
     }
 
     @Test
+    fun GIVEN_alBaqarah285TargetWords_WHEN_aligningAyahWithTajwid_THEN_keepsShaddahKasrahIntact() {
+        val annotatedAyah = com.quranplus.app.core.utils.TajwidParser.buildColoredAyahText(
+            arabicText = "مِن رَّبِّهِۦ لَا نُفَرِّقُ (٢٨٥)",
+            tajwidTags = "م[u:192[ِن ر]َّبِّه[n[ِۦ] لَا نُفَرِّقُ",
+            enableTajwid = true
+        )
+        val words = listOf(
+            word(1, "مِن"),
+            word(2, "رَّبِّهِۦ"),
+            word(3, "لَا"),
+            word(4, "نُفَرِّقُ")
+        )
+
+        val slices = buildWordRenderSlices(words, annotatedAyah)
+
+        assertNotNull(slices)
+        assertEquals(4, slices!!.size)
+        assertEquals("رَّبِّهِۦ", slices[1].text.text.trimEnd())
+        assertEquals("نُفَرِّقُ", slices[3].text.text.trimEnd())
+    }
+
+    @Test
     fun GIVEN_indonesianWordSource_WHEN_selectingIndonesian_THEN_doesNotFallbackToEnglish() {
         val word = word(1, "بِسْمِ").copy(
             translationEn = "In (the) name",

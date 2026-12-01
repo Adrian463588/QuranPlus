@@ -151,12 +151,13 @@ fun DzikirCard(
             Spacer(modifier = Modifier.height(Spacing.sm))
 
             // Arabic Text with Tajwid
-            val formattedArabic = remember(item.arabicText, item.tajwidTags, settings.showTajwid) {
+            val baseArabicColor = MaterialTheme.colorScheme.onSurface
+            val formattedArabic = remember(item.arabicText, item.tajwidTags, settings.showTajwid, baseArabicColor) {
                 DzikirTajwidFormatter.formatArabic(
                     arabicText = item.arabicText,
                     tajwidTags = item.tajwidTags,
                     enableTajwid = settings.showTajwid,
-                    baseTextColor = QuranColors.TextArabicDefault
+                    baseTextColor = baseArabicColor
                 )
             }
 

@@ -292,8 +292,55 @@ object TajwidParser {
 
     private val WAQAF_MARKS = setOf(
         '\u06D6', '\u06D7', '\u06D8', '\u06D9', '\u06DA', '\u06DB', '\u06DC', '\u06E9',
-        'ۖ', 'ۗ', 'ۚ', 'ۘ', 'ۙ', 'ۜ', 'ۛ', '۝', 'ࣖ'
+        'ۖ', 'ۗ', 'ۚ', 'ۘ', 'ۙ', 'ۜ', 'ۛ', '۝', '۞', 'ࣖ'
     )
+
+    fun isNonWaqafCombiningMark(ch: Char): Boolean {
+        val type = Character.getType(ch)
+        val isCombining = type == Character.NON_SPACING_MARK.toInt() ||
+            type == Character.COMBINING_SPACING_MARK.toInt() ||
+            type == Character.ENCLOSING_MARK.toInt()
+        return isCombining && ch !in WAQAF_MARKS
+    }
+
+    /**
+     * Expands or aligns a candidate [rawStart, rawEnd) span so that it never splits
+     * a base Arabic letter from its combining harakat/tasydid/mad marks.
+     */
+    fun snapRangeToGraphemeCluster(text: String, rawStart: Int, rawEnd: Int): IntRange? {
+        if (text.isEmpty()) return null
+        var start = rawStart.coerceIn(0, text.length)
+        var end = rawEnd.coerceIn(start, text.length)
+        if (start >= end) return null
+
+        var hasBaseChar = false
+        for (idx in start until end) {
+            val ch = text[idx]
+            if (!isNonWaqafCombiningMark(ch) && !ch.isWhitespace() && ch != '\u200C') {
+                hasBaseChar = true
+                break
+            }
+        }
+
+        if (hasBaseChar) {
+            while (start < end && (isNonWaqafCombiningMark(text[start]) || text[start].isWhitespace())) {
+                start++
+            }
+        } else {
+            while (start > 0 &&
+                isNonWaqafCombiningMark(text[start]) &&
+                !text[start - 1].isWhitespace() &&
+                text[start - 1] !in WAQAF_MARKS
+            ) {
+                start--
+            }
+        }
+
+        while (end < text.length && isNonWaqafCombiningMark(text[end])) {
+            end++
+        }
+        return if (start < end) start until end else null
+    }
 
     private val bracketTagPattern = Regex("\\[([a-zA-Z])(?::([0-9]+))?\\[")
 
@@ -308,7 +355,7 @@ object TajwidParser {
         baseTextColor: Color = QuranColors.TextArabicDefault
     ): AnnotatedString {
         if (!enableTajwid || arabicText.isBlank()) {
-            return AnnotatedString(arabicText)
+            return plainText(arabicText, baseTextColor)
         }
 
         if (!tajwidTags.isNullOrBlank() && bracketTagPattern.containsMatchIn(tajwidTags)) {
@@ -471,14 +518,17 @@ object TajwidParser {
         }
 
         spans.forEach { span ->
+            val snapped = snapRangeToGraphemeCluster(text, span.start, span.end) ?: return@forEach
+            val safeStart = snapped.first
+            val safeEnd = snapped.last + 1
             val color = span.type.color
-            if (color != null && span.start in 0 until text.length && span.end in (span.start + 1)..text.length) {
-                builder.addStyle(SpanStyle(color = color), span.start, span.end)
+            if (color != null && safeStart in 0 until text.length && safeEnd in (safeStart + 1)..text.length) {
+                builder.addStyle(SpanStyle(color = color), safeStart, safeEnd)
             }
-            if (span.start in 0 until text.length && span.end in (span.start + 1)..text.length) {
-                builder.addStringAnnotation(TAJWID_ANNOTATION, span.type.name, span.start, span.end)
+            if (safeStart in 0 until text.length && safeEnd in (safeStart + 1)..text.length) {
+                builder.addStringAnnotation(TAJWID_ANNOTATION, span.type.name, safeStart, safeEnd)
                 span.sourceTag?.let { sourceTag ->
-                    builder.addStringAnnotation(TAJWID_SOURCE_ANNOTATION, sourceTag, span.start, span.end)
+                    builder.addStringAnnotation(TAJWID_SOURCE_ANNOTATION, sourceTag, safeStart, safeEnd)
                 }
             }
         }
@@ -514,9 +564,11 @@ object TajwidParser {
         }
         val sourceToDisplay = alignSourceToDisplay(parsed.text, displayText) ?: return null
         return parsed.spans.mapNotNull { span ->
-            val start = sourceToDisplay[span.start.coerceIn(0, parsed.text.length)]
-            val end = sourceToDisplay[span.end.coerceIn(0, parsed.text.length)]
-            if (end <= start) return@mapNotNull null
+            val rawStart = sourceToDisplay[span.start.coerceIn(0, parsed.text.length)]
+            val rawEnd = sourceToDisplay[span.end.coerceIn(0, parsed.text.length)]
+            val snapped = snapRangeToGraphemeCluster(displayText, rawStart, rawEnd) ?: return@mapNotNull null
+            val start = snapped.first
+            val end = snapped.last + 1
             span.copy(
                 start = start,
                 end = end,

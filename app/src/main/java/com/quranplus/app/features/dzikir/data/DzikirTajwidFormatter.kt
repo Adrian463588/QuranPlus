@@ -69,14 +69,18 @@ object DzikirTajwidFormatter {
         builder.addStyle(SpanStyle(color = baseTextColor), 0, cleanArabic.length)
 
         collectedSpans.forEach { span ->
-            val safeStart = span.start.coerceIn(0, cleanArabic.length)
-            val safeEnd = span.end.coerceIn(safeStart, cleanArabic.length)
+            val snappedSpan = TajwidParser.snapRangeToGraphemeCluster(cleanArabic, span.start, span.end)
+                ?: return@forEach
+            val safeStart = snappedSpan.first
+            val safeEnd = snappedSpan.last + 1
             var segStart = -1
             for (i in safeStart until safeEnd) {
                 val ch = cleanArabic[i]
                 if (ch.isWhitespace() || ch in WAQAF_MARKS) {
                     if (segStart != -1) {
-                        builder.addStyle(SpanStyle(color = span.color), segStart, i)
+                        TajwidParser.snapRangeToGraphemeCluster(cleanArabic, segStart, i)?.let { seg ->
+                            builder.addStyle(SpanStyle(color = span.color), seg.first, seg.last + 1)
+                        }
                         segStart = -1
                     }
                 } else {
@@ -86,7 +90,9 @@ object DzikirTajwidFormatter {
                 }
             }
             if (segStart != -1) {
-                builder.addStyle(SpanStyle(color = span.color), segStart, safeEnd)
+                TajwidParser.snapRangeToGraphemeCluster(cleanArabic, segStart, safeEnd)?.let { seg ->
+                    builder.addStyle(SpanStyle(color = span.color), seg.first, seg.last + 1)
+                }
             }
         }
 
@@ -138,35 +144,45 @@ object DzikirTajwidFormatter {
             var clusterEnd = i + 1
             while (clusterEnd < n && isArabicHarakat(text[clusterEnd])) clusterEnd++
             if ((c == 'ن' || c == 'م') && '\u0651' in text.substring(i + 1, clusterEnd)) {
-                val end = clusterEnd
-                spans += ColorSpan(i, end, QuranColors.TajwidGhunnah)
-                i = end
+                spans += ColorSpan(i, clusterEnd, QuranColors.TajwidGhunnah)
+                i = clusterEnd
                 continue
             }
 
             // 2. Mad Wajib / Jaiz / Lazim (Maddah Above ~)
             if (c == '\u0653' || (i + 1 < n && text[i + 1] == '\u0653')) {
-                val start = if (c == '\u0653') (i - 1).coerceAtLeast(0) else i
+                val snappedStart = if (c == '\u0653') {
+                    TajwidParser.snapRangeToGraphemeCluster(text, i, (i + 1).coerceAtMost(n))?.first ?: i
+                } else i
                 var end = (i + 2).coerceAtMost(n)
                 while (end < n && (isArabicHarakat(text[end]) || text[end] in MAD_LETTERS)) end++
-                spans += ColorSpan(start, end, QuranColors.TajwidMadWajib)
-                i = end
+                while (end < n && isArabicHarakat(text[end])) end++
+                spans += ColorSpan(snappedStart, end, QuranColors.TajwidMadWajib)
+                i = maxOf(i + 1, end)
                 continue
             }
 
             // 3. Qalqalah (Qaf, Tha, Ba, Jim, Dal dengan sukun)
-            if (c in QALQALAH_LETTERS && i + 1 < n && (text[i + 1] == '\u0652' || text[i + 1] == '\u06E1')) {
-                spans += ColorSpan(i, i + 2, QuranColors.TajwidQalqalah)
-                i += 2
+            if (c in QALQALAH_LETTERS && i + 1 < clusterEnd &&
+                text.substring(i + 1, clusterEnd).any { it == '\u0652' || it == '\u06E1' }
+            ) {
+                spans += ColorSpan(i, clusterEnd, QuranColors.TajwidQalqalah)
+                i = clusterEnd
                 continue
             }
 
             // 4. Nun Sakinah & Tanwin rules (inter-character pair)
-            val isNunSakinah = c == 'ن' && i + 1 < n && (text[i + 1] == '\u0652' || text[i + 1] == '\u06E1')
+            val isNunSakinah = c == 'ن' && i + 1 < clusterEnd &&
+                text.substring(i + 1, clusterEnd).any { it == '\u0652' || it == '\u06E1' }
             val isTanwin = c in TANWIN_MARKS
             if (isNunSakinah || isTanwin) {
-                val triggerStart = i
-                val triggerEnd = if (isNunSakinah) i + 2 else i + 1
+                val triggerRange = if (isNunSakinah) {
+                    i until clusterEnd
+                } else {
+                    TajwidParser.snapRangeToGraphemeCluster(text, i, i + 1) ?: (i until (i + 1))
+                }
+                val triggerStart = triggerRange.first
+                val triggerEnd = triggerRange.last + 1
                 var nextIdx = triggerEnd
                 // Optional waqaf signs allow wasl; sentence/ayah boundaries do not.
                 while (nextIdx < n && (text[nextIdx] == ' ' || text[nextIdx] in CONTINUE_MARKS)) nextIdx++
@@ -179,25 +195,25 @@ object DzikirTajwidFormatter {
                         targetChar == 'ب' -> {
                             spans += ColorSpan(triggerStart, triggerEnd, QuranColors.TajwidIqlab)
                             spans += ColorSpan(nextIdx, targetEnd, QuranColors.TajwidIqlab)
-                            i = triggerEnd
+                            i = maxOf(i + 1, triggerEnd)
                             continue
                         }
                         targetChar in IKHFA_LETTERS -> {
                             spans += ColorSpan(triggerStart, triggerEnd, QuranColors.TajwidIkhfa)
                             spans += ColorSpan(nextIdx, targetEnd, QuranColors.TajwidIkhfa)
-                            i = triggerEnd
+                            i = maxOf(i + 1, triggerEnd)
                             continue
                         }
                         targetChar in IDGHAM_BIGHUNNAH_LETTERS -> {
                             spans += ColorSpan(triggerStart, triggerEnd, QuranColors.TajwidIdgham)
                             spans += ColorSpan(nextIdx, targetEnd, QuranColors.TajwidIdgham)
-                            i = triggerEnd
+                            i = maxOf(i + 1, triggerEnd)
                             continue
                         }
                         targetChar in IDGHAM_BILAGHUNNAH_LETTERS -> {
                             spans += ColorSpan(triggerStart, triggerEnd, QuranColors.TajwidIdghamBila)
                             spans += ColorSpan(nextIdx, targetEnd, QuranColors.TajwidIdghamBila)
-                            i = triggerEnd
+                            i = maxOf(i + 1, triggerEnd)
                             continue
                         }
                     }
@@ -205,9 +221,11 @@ object DzikirTajwidFormatter {
             }
 
             // 5. Mim Sakinah rules (inter-character pair)
-            if (c == 'م' && i + 1 < n && (text[i + 1] == '\u0652' || text[i + 1] == '\u06E1')) {
+            if (c == 'م' && i + 1 < clusterEnd &&
+                text.substring(i + 1, clusterEnd).any { it == '\u0652' || it == '\u06E1' }
+            ) {
                 val triggerStart = i
-                val triggerEnd = i + 2
+                val triggerEnd = clusterEnd
                 var nextIdx = triggerEnd
                 while (nextIdx < n && (text[nextIdx] == ' ' || text[nextIdx] in CONTINUE_MARKS)) nextIdx++
                 if (nextIdx < n) {
@@ -237,8 +255,7 @@ object DzikirTajwidFormatter {
         return spans
     }
 
-    private fun isArabicHarakat(ch: Char): Boolean =
-        ch in setOf('\u064E', '\u064F', '\u0650', '\u064B', '\u064C', '\u064D', '\u0651', '\u0670', '\u0652', '\u06E1')
+    private fun isArabicHarakat(ch: Char): Boolean = TajwidParser.isNonWaqafCombiningMark(ch)
 
     private val QALQALAH_LETTERS = setOf('ق', 'ط', 'ب', 'ج', 'د')
     private val IKHFA_LETTERS = setOf('ت', 'ث', 'ج', 'د', 'ذ', 'ز', 'س', 'ش', 'ص', 'ض', 'ط', 'ظ', 'ف', 'ق', 'ك')

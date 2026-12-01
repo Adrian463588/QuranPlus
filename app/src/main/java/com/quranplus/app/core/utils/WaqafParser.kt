@@ -286,7 +286,7 @@ object WaqafParser {
                 )
                 continue
             } else {
-                findRuleBySymbol(char)?.let { rule ->
+                findRuleBySymbolAt(text.text, i)?.let { rule ->
                     builder.addStyle(
                         androidx.compose.ui.text.SpanStyle(color = rule.badgeColor),
                         i,
@@ -314,6 +314,17 @@ object WaqafParser {
             val rule = findRuleBySymbol(symbol.single()) ?: return@mapNotNull null
             WaqafAnnotation(annotation.start, annotation.end, symbol, rule, rule.pairId)
         }
+
+    fun findRuleBySymbolAt(text: CharSequence, index: Int): WaqafRule? {
+        if (!SOURCE_CATALOG_VERIFIED || index !in text.indices) return null
+        val char = text[index]
+        if (char == 'ع') {
+            val prevBoundary = index == 0 || text[index - 1].isWhitespace()
+            val nextBoundary = index + 1 == text.length || text[index + 1].isWhitespace()
+            if (!prevBoundary || !nextBoundary) return null
+        }
+        return findRuleBySymbol(char)
+    }
 
     fun findRuleBySymbol(char: Char): WaqafRule? {
         if (!SOURCE_CATALOG_VERIFIED) return null

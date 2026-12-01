@@ -3,6 +3,7 @@ package com.quranplus.app
 import com.quranplus.app.core.ui.theme.QuranColors
 import com.quranplus.app.features.dzikir.data.DzikirDataCatalog
 import com.quranplus.app.features.dzikir.data.DzikirTajwidFormatter
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -150,6 +151,51 @@ class DzikirTajwidColorAuditTest {
         assertTrue(
             "Unaligned source marks must not color display characters by coincidental string length",
             formatted.spanStyles.none { it.item.color != QuranColors.TextArabicDefault }
+        )
+    }
+
+    @Test
+    fun GIVEN_entireDzikirHizibWiridDoaCatalog_WHEN_formattingWithTajwid_THEN_noSpanSplitsArabicCluster() {
+        fun isNonWaqafCombining(ch: Char): Boolean {
+            val type = Character.getType(ch)
+            val isCombining = type == Character.NON_SPACING_MARK.toInt() ||
+                type == Character.COMBINING_SPACING_MARK.toInt() ||
+                type == Character.ENCLOSING_MARK.toInt()
+            return isCombining && ch !in setOf('ۖ', 'ۗ', 'ۘ', 'ۙ', 'ۚ', 'ۛ', 'ۜ', '۩', '۝', '۞')
+        }
+
+        DzikirDataCatalog.ALL_ITEMS.forEach { item ->
+            val formatted = DzikirTajwidFormatter.formatArabic(item.arabicText, item.tajwidTags, enableTajwid = true)
+            assertEquals(item.arabicText, formatted.text)
+            formatted.spanStyles.forEach { span ->
+                if (span.item.color != QuranColors.TextArabicDefault) {
+                    assertFalse(
+                        "${item.id}: span starts on combining mark at ${span.start} -> '${formatted.text.substring(span.start, span.end)}'",
+                        isNonWaqafCombining(formatted.text[span.start])
+                    )
+                    if (span.end < formatted.text.length) {
+                        assertFalse(
+                            "${item.id}: span ends before trailing harakat at ${span.end} -> '${formatted.text.substring(span.start, span.end)}'",
+                            isNonWaqafCombining(formatted.text[span.end])
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
+    fun GIVEN_tanwinAndBothShaddahOrders_WHEN_formattingArabic_THEN_colorsFullClusterWithoutSplitting() {
+        val text = "عَذَابٌ شَدِيدٌ وَرَبِّي نُفَرِّقُ"
+        val formatted = DzikirTajwidFormatter.formatArabic(text, enableTajwid = true)
+        assertEquals(text, formatted.text)
+
+        val baTanwinStart = text.indexOf('ب')
+        assertTrue(
+            "Tanwin Ikhfa span must start on host letter 'بٌ', not bare dammatan",
+            formatted.spanStyles.any {
+                it.item.color == QuranColors.TajwidIkhfa && it.start == baTanwinStart && it.end >= baTanwinStart + 2
+            }
         )
     }
 }
