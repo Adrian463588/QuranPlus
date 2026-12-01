@@ -198,4 +198,45 @@ class DzikirTajwidColorAuditTest {
             }
         )
     }
+
+    @Test
+    fun GIVEN_hizibAnNashrPart1_WHEN_formatting_THEN_preservesRabbiAlAliyyiAlMutamarridatiWithoutFalseIdgham() {
+        val item = DzikirDataCatalog.ALL_ITEMS.first { it.id == "nashr_01" }
+        val on = DzikirTajwidFormatter.formatArabic(item.arabicText, item.tajwidTags, enableTajwid = true)
+        val off = DzikirTajwidFormatter.formatArabic(item.arabicText, item.tajwidTags, enableTajwid = false)
+
+        assertEquals(item.arabicText, on.text)
+        assertEquals(item.arabicText, off.text)
+        assertTrue(on.text.contains("بِرَبِّي"))
+        assertTrue(on.text.contains("الْعَلِيِّ"))
+        assertTrue(on.text.contains("الْمُتَمَرِّدَةِ"))
+
+        // Code point verification: both shaddah+kasrah orders present without substituting fathah U+064E
+        assertTrue(on.text.contains("ب\u0650\u0651ي"))
+        assertTrue(on.text.contains("ي\u0651\u0650"))
+        assertTrue(on.text.contains("ر\u0651\u0650"))
+
+        val mutamarridatiStart = on.text.indexOf("الْمُتَمَرِّدَةِ")
+        val mutamarridatiEnd = mutamarridatiStart + "الْمُتَمَرِّدَةِ".length
+        assertTrue(
+            "الْمُتَمَرِّدَةِ contains no nun sakinah/tanwin and must not carry Idgham Bilaghunnah color",
+            on.spanStyles.none {
+                it.item.color == QuranColors.TajwidIdghamBila &&
+                    maxOf(it.start, mutamarridatiStart) < minOf(it.end, mutamarridatiEnd)
+            }
+        )
+    }
+
+    @Test
+    fun GIVEN_syntheticEdgeInputsAndBothCombiningOrders_WHEN_formatting_THEN_idempotentAndClusterSafe() {
+        val empty = DzikirTajwidFormatter.formatArabic("", enableTajwid = true)
+        assertEquals("", empty.text)
+
+        val mixed = "بَّ بِّ بُّ | بَّ بِّ بُّ | إِنِّي إِنِّي | مَنْ خَوْفٍ | mixed Latin 2:285"
+        val first = DzikirTajwidFormatter.formatArabic(mixed, enableTajwid = true)
+        val second = DzikirTajwidFormatter.formatArabic(first.text, enableTajwid = true)
+        assertEquals(mixed, first.text)
+        assertEquals(first.text, second.text)
+        assertEquals(first.spanStyles, second.spanStyles)
+    }
 }

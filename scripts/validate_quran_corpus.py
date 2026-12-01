@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import re
 import sqlite3
@@ -427,8 +428,11 @@ def validate_arabic_integrity(database_path: Path) -> dict[str, object]:
         connection.close()
 
     issues: list[dict[str, object]] = []
+    expected_font_sha = "61e022fdf23df726b4fdf2e5022c166c97ec4b3846c5dbb76fc0922798a2083a"
     if not font_path.is_file():
         issues.append({"type": "missing_arabic_font", "path": str(font_path)})
+    elif hashlib.sha256(font_path.read_bytes()).hexdigest() != expected_font_sha:
+        issues.append({"type": "arabic_font_checksum_mismatch", "path": str(font_path)})
     if not type_kt.is_file() or "noto_naskh_arabic_ui" not in type_kt.read_text(encoding="utf-8"):
         issues.append({"type": "type_kt_font_mismatch", "path": str(type_kt)})
 
@@ -437,7 +441,13 @@ def validate_arabic_integrity(database_path: Path) -> dict[str, object]:
     vowel_before_shadda = 0
     snapped_cluster_failures = 0
     total_snapped_spans = 0
-    baqarah_285_ok = False
+    golden_checks = {
+        (2, 285): False,
+        (3, 193): False,
+        (3, 195): False,
+        (3, 199): False,
+        (40, 27): False,
+    }
 
     for row in ayahs:
         text = row["text_arabic"] or ""
@@ -449,8 +459,17 @@ def validate_arabic_integrity(database_path: Path) -> dict[str, object]:
                 bidi_controls += 1
             if i > 0 and ch == "\u0651" and text[i - 1] in "\u064E\u064F\u0650\u064B\u064C\u064D\u0670":
                 vowel_before_shadda += 1
-        if row["surah_id"] == 2 and row["ayah_number"] == 285:
-            baqarah_285_ok = ("رَّبِّهِۦ" in text and "نُفَرِّقُ" in text)
+        key = (row["surah_id"], row["ayah_number"])
+        if key == (2, 285):
+            golden_checks[key] = ("رَّبِّهِۦ" in text and "نُفَرِّقُ" in text)
+        elif key == (3, 193):
+            golden_checks[key] = all(w in text for w in ("بِرَبِّكُمْ", "وَكَفِّرْ", "سَيِّـَٔاتِنَا"))
+        elif key == (3, 195):
+            golden_checks[key] = ("سَيِّـَٔاتِهِمْ" in text and "ثَوَابًۭا" in text)
+        elif key == (3, 199):
+            golden_checks[key] = ("رَبِّهِمْ" in text)
+        elif key == (40, 27):
+            golden_checks[key] = all(w in text for w in ("بِرَبِّى", "وَرَبِّكُم", "كُلِّ"))
         if tags:
             parsed, _, malformed, _, spans = parse_markup(tags)
             if malformed:
@@ -468,6 +487,9 @@ def validate_arabic_integrity(database_path: Path) -> dict[str, object]:
     wbw_words = [r["text_arabic"] for r in wbw_2_285]
     if not any("رَّبِّهِۦ" == w for w in wbw_words) or not any("نُفَرِّقُ" == w for w in wbw_words):
         issues.append({"type": "wbw_2_285_target_missing"})
+    for gkey, ok in golden_checks.items():
+        if not ok:
+            issues.append({"type": "golden_arabic_target_missing", "surah": gkey[0], "ayah": gkey[1]})
 
     valid = (
         len(ayahs) == EXPECTED_AYAHS
@@ -476,7 +498,7 @@ def validate_arabic_integrity(database_path: Path) -> dict[str, object]:
         and bidi_controls == 0
         and vowel_before_shadda == 0
         and snapped_cluster_failures == 0
-        and baqarah_285_ok
+        and all(golden_checks.values())
     )
     return {
         "arabic_integrity_status": "valid" if valid else "blocked",
@@ -486,7 +508,8 @@ def validate_arabic_integrity(database_path: Path) -> dict[str, object]:
         "replacement_chars": replacement_chars,
         "bidi_controls": bidi_controls,
         "vowel_before_shadda": vowel_before_shadda,
-        "baqarah_285_verified": baqarah_285_ok,
+        "baqarah_285_verified": golden_checks[(2, 285)],
+        "golden_verses_verified": {f"{s}:{a}": ok for (s, a), ok in golden_checks.items()},
         "issues": issues,
     }
 

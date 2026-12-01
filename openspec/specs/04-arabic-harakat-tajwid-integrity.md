@@ -1,29 +1,34 @@
 # OpenSpec SDD: 04-arabic-harakat-tajwid-integrity
 
 ## Metadata
-- **Specification ID**: BUG-S3-ARABIC-HARAKAT-001
+- **Specification ID**: BUG-S3-ARABIC-HARAKAT-001 / BUG-S3-ARABIC-TYPOGRAPHY-002
 - **Title**: Quran, Hizib, Dzikir, Wirid & Doa — Harakat, Tajwid Cluster & Arabic Rendering Integrity
 - **Target Platform**: Android 12+ (API 32+), Kotlin 2.0+, Jetpack Compose, Material 3, KMM Shared Domain
-- **Methodology**: OpenSpec Spec-Driven Development + Systematic Debugging + Ponytail + DRY + SOLID + KISS + YAGNI
-- **Scope**: Shared Arabic typography (`Type.kt`), shared Tajwid span alignment & cluster integrity (`TajwidParser.kt`, `DzikirTajwidFormatter.kt`), Waqaf boundary verification (`WaqafParser.kt`), and corpus-wide validation (`scripts/validate_quran_corpus.py`, `scripts/validate_dzikir_corpus.py`)
+- **Methodology**: OpenSpec Spec-Driven Development + Superpowers + Systematic Debugging + Ponytail + Karpathy + Taste Skill + DRY + SOLID + KISS + YAGNI
+- **Scope**: Shared Arabic typography (`Type.kt`), shared Tajwid span alignment & cluster integrity (`TajwidParser.kt`, `DzikirTajwidFormatter.kt`, `TajwidLegendSheet.kt`), Waqaf boundary verification (`WaqafParser.kt`), Hizib An-Nashr tag accuracy (`DzikirDataCatalog.kt`), and corpus-wide validation (`scripts/validate_quran_corpus.py`, `scripts/validate_dzikir_corpus.py`)
 
 ---
 
 ## 1. Empirical Root-Cause Diagnosis
 
-Audited before code changes across all `6,236` ayahs (`quranplus.db`), `77,429` word-by-word entries, `146` Dzikir/Hizib/Wirid/Doa entries (`DzikirDataCatalog.kt`), `54` Tahsin lessons (`tahsin_seed.json`), Gharib entries (`GharibModels.kt`), bundled fonts (`kitab.ttf`, `uthman.otf`), and live Compose UI renders on real Android hardware (`SM_T975`, `SM_G988B`):
+Audited before code changes across all `6,236` ayahs (`quranplus.db`), `77,429` word-by-word entries, `146` Dzikir/Hizib/Wirid/Doa entries (`DzikirDataCatalog.kt`), `54` Tahsin lessons (`tahsin_seed.json`), Gharib entries (`GharibModels.kt`), bundled fonts (`kitab.ttf`, `uthman.otf`, `noto_naskh_arabic_ui.ttf`), and live Compose UI renders on real Android hardware (`SM_T975`, `SM_G988B`):
 
-1. **Source Data Integrity (RULED OUT as corruption)**:
-   - QS `2:285` in `quranplus.db` (`ayahs` and `word_by_word`) stores valid Uthmani `U+0651` (SHADDA) + `U+0650` (KASRA) on both target words: `رَّبِّهِۦ` (`U+0631 U+0651 U+064E U+0628 U+0651 U+0650 U+0647 U+0650 U+06E6`) and `نُفَرِّقُ` (`U+0646 U+064F U+0641 U+064E U+0631 U+0651 U+0650 U+0642 U+064F`).
-   - Byte-verified identical against `api.quran.com/api/v4/quran/verses/uthmani`, `api.alquran.cloud/v1/ayah/2:285/quran-uthmani`, and `equran.id/api/v2/surat/2` (Kemenag RI reading `rabbihi` / `nufarriqu`).
-   - Across `6,236` ayahs: `U+FFFD = 0`, bidi control marks = `0`, `shaddah+vowel = 22,686`, `vowel+shaddah = 0`.
-2. **Font Glyph & Calligraphic Convention (`kitab.ttf` `glyph00366` — CONFIRMED)**:
-   - `kitab.ttf` (`Kitab`, Version `1.000`, currently active via `QuranFontFamily`) maps `uni0651 + uni0650` -> `glyph00366`, a composite glyph stacking `uni0651` (`+268y`) directly over a reused `uni064E` stroke (`y=1296..1590`) **above the base letter**, creating severe visual similarity between `بِّ` and `بَّ` for Indonesian readers at normal mobile/tablet font sizes.
-   - Bundled `uthman.otf` (`KFGQPC Uthman Taha Naskh`) lacks 24 core Uthmani Quran codepoints (`ٱ`, `ۦ`, `ۖ..ۛ`, `۝`, etc.) and lacks `0650+0651` ligatures.
-   - `NotoNaskhArabicUI-Regular.ttf` (`Noto Naskh Arabic UI`, Google SIL Open Font License 1.1) omits the shaddah+kasrah above-base ligature and consistently places **shaddah above** the base consonant and **kasrah below** the base consonant for both `0651+0650` and `0650+0651`, while covering `75/76` corpus Arabic codepoints (`U+08D6` is already converted to `ع` by `WaqafParser`) and rendering cleanly with `0` tofu.
-3. **Tajwid `AnnotatedString` Grapheme-Cluster Splitting (CONFIRMED)**:
-   - `TajwidParser.kt` placed `SpanStyle(color)` boundaries inside consonant+harakat grapheme clusters (`13,962` start-on-mark splits and `19,194` end-before-mark splits across `6,236` ayahs), visibly breaking `مِن رَّبِّهِۦ` (`م` white / `ِ` grey, `ر` grey / `َّ` white, `ه` white / `ِ` lavender) and `مَلَٰٓئِكَتِهِۦ`.
-   - `DzikirTajwidFormatter.kt` inherited `TajwidParser.alignSpansToDisplay` (`276` cluster splits across `DzikirDataCatalog`) and had `detectInterCharacterRules` starting Tanwin spans directly on `Mn` marks (`296` simulated splits) with an incomplete combining-mark set in `isArabicHarakat`.
+1. **Source Data Integrity (RULED OUT as corruption for Quran & Hizib)**:
+   - **TC-AR-001 (QS 2:285)**: `رَّبِّهِۦ` (`U+0631 U+0651 U+064E U+0628 U+0651 U+0650 U+0647 U+0650 U+06E6`) and `نُفَرِّقُ` (`U+0646 U+064F U+0641 U+064E U+0631 U+0651 U+0650 U+0642 U+064F`).
+   - **TC-AR-002 (QS 3:193)**: `بِرَبِّكُمْ` (`U+0651 U+0650`), `وَكَفِّرْ` (`U+0651 U+0650`), `سَيِّـَٔاتِنَا` (`U+0651 U+0650`).
+   - **TC-AR-003 (QS 3:195)**: `سَيِّـَٔاتِهِمْ` (`U+0651 U+0650`) and `ثَوَابًۭا` (`U+062B U+064E U+0648 U+064E U+0627 U+0628 U+064B U+06ED U+0627` — valid tanwin fathatan + Uthmani small low meem `U+06ED` + alif).
+   - **TC-AR-004 (QS 3:199)**: `رَبِّهِمْ` (`U+0651 U+0650`).
+   - Byte-verified identical on base letters and harakat against `api.quran.com/api/v4/quran/verses/uthmani`, `api.alquran.cloud`, and `equran.id/api/v2/surat/{2,3}` (Kemenag RI). Across `6,236` ayahs: `U+FFFD = 0`, bidi control marks = `0`, `shaddah+vowel = 22,686`, `vowel+shaddah = 0`.
+   - **TC-AR-005 (Hizib An-Nashr Part 1, `nashr_01`, Abu Hasan Asy-Syadzili)**: `بِرَبِّي` (`U+0650 U+0651`), `الْعَلِيِّ` (`U+0651 U+0650`), and `الْمُتَمَرِّدَةِ` (`U+0651 U+0650`) store valid Arabic harakat (`U+0650` kasrah, `U+0651` shaddah), and quote QS Ghafir (`40:27`) in legitimate Imla'i devotional orthography. Source Arabic text was preserved verbatim; only a spurious non-existent `[u[رِّ]]` Idgham Bilaghunnah tag on `الْمُتَمَرِّدَةِ` in `nashr_01.tajwidTags` was removed.
+2. **Font Glyph & OpenType Audit (`kitab.ttf` vs `uthman.otf` vs `noto_naskh_arabic_ui.ttf`)**:
+   - `kitab.ttf` (`Kitab`, `Version 1.000`, SHA-256 `d3f061fcae9373b5787acf5c9599a55c4c16476c837a4cfe9e6c4bb867959d2a`, `supports_ss05 = False`, `GSUB = [calt, ccmp, fina, init, medi, rlig]`, `GPOS = [curs, kern, mark, mkmk, rlig]`): uses `glyph00366` for `uni0651 + uni0650` (`+268y` shaddah over reused `uni064E` contour at `y=1296..1590`) above the base letter, causing visual confusion with `بَّ` across all golden cases. Note: Amiri's `'ss05'` toggle is inapplicable because `kitab.ttf` is not Amiri and lacks `ss05`.
+   - `uthman.otf` (`KFGQPC Uthman Taha Naskh`, `Version 0.10`, SHA-256 `db229c0b427bd24bbc2aee0b6bd5629c019cbd1b1e1540672d2bc62bff3e53cd`, `supports_ss05 = False`): misses 24 Uthmani Quran codepoints (`ٱ`, `ۦ`, `ۖ..ۛ`, `۝`, etc.) and lacks `0650+0651` ligatures (`بِرَبِّي` inconsistent vs `الْعَلِيِّ`).
+   - `noto_naskh_arabic_ui.ttf` (`Noto Naskh Arabic UI`, `Version 1.08 uh`, SHA-256 `61e022fdf23df726b4fdf2e5022c166c97ec4b3846c5dbb76fc0922798a2083a`, Google SIL OFL 1.1, `GDEF=True`, `GSUB=[ccmp, fina, init, liga, locl, medi, rlig, tnum]`, `GPOS=[mark, mkmk]`, `supports_ss05 = False`): omits shaddah+kasrah above-base ligature and consistently places **shaddah above** the base consonant and **kasrah below** the base consonant for both `0651+0650` and `0650+0651`, covering `75/76` corpus Arabic codepoints (`U+08D6` is already converted to `ع` by `WaqafParser`) with `0` tofu.
+3. **Tajwid Cluster Splitting, Waqaf `'ع'` False Positive & Light-Theme Ink**:
+   - `TajwidParser.kt` split `SpanStyle` ranges inside combining clusters (`13,962` start-on-mark splits and `19,194` end-before-mark splits across `6,236` ayahs, e.g., `مِن رَّبِّهِۦ`, `ثَوَابًۭا مِّنْ`), and returned unstyled `AnnotatedString(arabicText)` when `enableTajwid = false` (dark text in dark mode).
+   - `DzikirTajwidFormatter.kt` inherited raw cluster splits (`276` in `DzikirDataCatalog`), split Tanwin spans starting directly on `Mn` marks (`296` simulated splits), and `DzikirDataCatalog` had a bogus `[u[رِّ]]` tag on `الْمُتَمَرِّدَةِ` (`nashr_01`).
+   - `WaqafParser.annotateWaqafMarkers` colored regular Arabic consonant `'ع'` inside normal words (`سَمِعْنَا`, `عَنَّا`, `عِندَ`, `خَٰشِعِينَ`) as Ruku markers.
+   - `DzikirCard` & `AyahActionBottomSheet` hardcoded `QuranColors.TextArabicDefault` (`0xFFFFFFFF`) instead of `MaterialTheme.colorScheme.onSurface`.
 
 ---
 
@@ -40,11 +45,11 @@ Audited before code changes across all `6,236` ayahs (`quranplus.db`), `77,429` 
 
 ## 3. Acceptance Criteria
 
-- **AC-01**: QS `2:285` (`رَّبِّهِۦ`, `نُفَرِّقُ`, `مِن رَّبِّهِۦ`) renders with `رَّ` uniformly colored as one cluster (Tajwid ON) and with kasrah clearly positioned beneath `ب` and `ر` (Tajwid ON & OFF).
+- **AC-01**: Golden Quran cases (`2:285` `رَّبِّهِۦ` & `نُفَرِّقُ`; `3:193` `بِرَبِّكُمْ`, `وَكَفِّرْ`, `سَيِّـَٔاتِنَا`; `3:195` `سَيِّـَٔاتِهِمْ`, `ثَوَابًۭا`; `3:199` `رَبِّهِمْ`) and `Hizib An-Nashr` Part 1 (`بِرَبِّي`, `الْعَلِيِّ`, `الْمُتَمَرِّدَةِ`) render with unbroken clusters and unmistakable kasrah below the base consonant.
 - **AC-02**: `0` start-on-mark and `0` end-before-mark Tajwid `SpanStyle` splits across all `6,236` ayahs (`TajwidParser.buildColoredAyahText`) and all `146` `DzikirDataCatalog` items (`DzikirTajwidFormatter.formatArabic`).
 - **AC-03**: Mark-only Tajwid spans (e.g., `مَلَٰٓئِكَتِهِۦ`, `ٱلرَّحْمَٰنِ`, `جَنَّٰتٍ`) snap cleanly onto their host consonant cluster when attached to a word, while isolated `ٰ` test inputs (`"ٱ ل ٰ"`) remain unbroken.
 - **AC-04**: `DzikirTajwidFormatter.detectInterCharacterRules` attaches Tanwin, Qalqalah, Ghunnah, Mad, and target consonant spans to complete consonant+mark grapheme clusters for both `0651+vowel` and `vowel+0651`.
-- **AC-05**: `WaqafParser` annotations remain interactive (`WAQAF_ANNOTATION`, `AYAH_END_ANNOTATION`) without corrupting preceding cluster text or splitting Arabic letters from vowels.
+- **AC-05**: `WaqafParser` annotations remain interactive (`WAQAF_ANNOTATION`, `AYAH_END_ANNOTATION`) without corrupting preceding cluster text, miscoloring word-internal `'ع'`, or breaking dark-mode visibility when Tajwid is OFF.
 - **AC-06**: `WordByWordAyah` slices align cleanly on `2:285` without splitting combining marks.
 - **AC-07**: Dark Mode, Light Mode, Compact (`360dp`), Tablet/Expanded (`840dp+`), and `2.0x` font scaling pass visual & layout verification without clipping, overlapping harakat, or horizontal overflow.
-- **AC-08**: All Python corpus validators (extended with cluster-atomicity checks), JVM unit tests, Android Lint (`0` errors), Debug & R8 Release builds, device UI screenshot audits, secret scan, and GitHub Actions CI pass.
+- **AC-08**: All Python corpus validators (extended with golden verse/font checksum/cluster-atomicity checks), JVM unit tests (`TC-AR-001`..`TC-AR-006`), Android Lint (`0` errors), Debug & R8 Release builds, Before/After device UI screenshot audits, secret scan, and GitHub Actions CI pass.

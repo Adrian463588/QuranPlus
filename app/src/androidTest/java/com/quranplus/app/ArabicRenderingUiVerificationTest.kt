@@ -25,11 +25,13 @@ import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import com.quranplus.app.core.ui.theme.KitabFontFamily
 import com.quranplus.app.core.ui.theme.QuranPlusTheme
 import com.quranplus.app.core.ui.theme.getQuranArabicStyle
 import com.quranplus.app.core.utils.TajwidParser
@@ -93,6 +95,66 @@ class ArabicRenderingUiVerificationTest {
 
         composeRule.onNodeWithText("QS. Al-Baqarah: 285 — Tajwid ON").assertIsDisplayed()
         composeRule.onNodeWithText("QS. Al-Baqarah: 285 — Tajwid OFF").assertIsDisplayed()
+    }
+
+    @Test
+    fun GIVEN_goldenAliImranAndHizibNashr_WHEN_comparingBeforeAndAfter_THEN_rendersDistinguishableKasrah() {
+        val imran193 = "بِرَبِّكُمْ وَكَفِّرْ سَيِّـَٔاتِنَا عَنَّا"
+        val imran193Tags = "بِرَبِّكُمْ وَكَفِّرْ سَيِّـَٔـاتِنَا عَ[g[نّ]َا"
+        val imran195 = "سَيِّـَٔاتِهِمْ ثَوَابًۭا مِّنْ عِندِ ٱللَّهِ"
+        val imran195Tags = "سَيِّـَٔـاتِهِمْ ثَوَا[a:2516[بًا م]ِّنْ عِ[f:398[ند]ِ [h:399[ٱ]للَّهِ"
+        val imran199 = "عِندَ رَبِّهِمْۗ"
+        val imran199Tags = "عِ[f:264[ند]َ رَبِّهِمْ‌ۗ"
+        val synthetic = "بَّ بِّ بُّ | بَّ بِّ بُّ | ثَوَابًۭا | بِرَبِّي الْعَلِيِّ الْمُتَمَرِّدَةِ"
+        val nashrItem = DzikirDataCatalog.ALL_ITEMS.first { it.id == "nashr_01" }
+
+        renderAndCapture(
+            darkTheme = true,
+            fontScale = 1.0f,
+            fileName = "verify_golden_ali_imran_and_nashr.png"
+        ) {
+            val baseColor = MaterialTheme.colorScheme.onSurface
+            Text("BEFORE (Kitab): 3:193 / 3:195 / 3:199 / Synthetic", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.error)
+            Text(
+                text = AnnotatedString("$imran193 | $imran195 | $imran199\n$synthetic"),
+                color = baseColor,
+                style = getQuranArabicStyle(24f).copy(fontFamily = KitabFontFamily),
+                modifier = Modifier.fillMaxWidth()
+            )
+            HorizontalDivider()
+            Text("AFTER (NotoNaskhArabicUI + Cluster-Safe Tajwid): TC-AR-002..004 & 006", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+            Text(
+                text = WaqafParser.annotateWaqafMarkers(TajwidParser.buildColoredAyahText(imran193, imran193Tags, true, baseColor)),
+                style = getQuranArabicStyle(26f),
+                modifier = Modifier.fillMaxWidth()
+            )
+            Text(
+                text = WaqafParser.annotateWaqafMarkers(TajwidParser.buildColoredAyahText(imran195, imran195Tags, true, baseColor)),
+                style = getQuranArabicStyle(26f),
+                modifier = Modifier.fillMaxWidth()
+            )
+            Text(
+                text = WaqafParser.annotateWaqafMarkers(TajwidParser.buildColoredAyahText(imran199, imran199Tags, true, baseColor)),
+                style = getQuranArabicStyle(26f),
+                modifier = Modifier.fillMaxWidth()
+            )
+            Text(
+                text = TajwidParser.buildColoredAyahText(synthetic, null, true, baseColor),
+                style = getQuranArabicStyle(24f),
+                modifier = Modifier.fillMaxWidth()
+            )
+            HorizontalDivider()
+            DzikirCard(
+                item = nashrItem,
+                currentCount = 0,
+                settings = DzikirUiSettings(showTajwid = true, showTransliteration = false, showTranslation = false, arabicFontSize = 22f),
+                onIncrement = {},
+                onReset = {}
+            )
+        }
+
+        composeRule.onNodeWithText("BEFORE (Kitab): 3:193 / 3:195 / 3:199 / Synthetic").assertIsDisplayed()
+        composeRule.onNodeWithText("AFTER (NotoNaskhArabicUI + Cluster-Safe Tajwid): TC-AR-002..004 & 006").assertIsDisplayed()
     }
 
     @Test

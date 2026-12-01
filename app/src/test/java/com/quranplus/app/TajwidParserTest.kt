@@ -267,6 +267,87 @@ class TajwidParserTest {
         )
     }
 
+    @Test
+    fun GIVEN_aliImran193_195_199_WHEN_buildColoredAyahText_THEN_preservesGoldenShaddahKasrahAndTanwinClusters() {
+        val cases = listOf(
+            // TC-AR-002: Ali 'Imran 3:193
+            Triple(
+                "رَّبَّنَآ إِنَّنَا سَمِعْنَا مُنَادِيًۭا يُنَادِى لِلْإِيمَٰنِ أَنْ ءَامِنُوا۟ بِرَبِّكُمْ فَـَٔامَنَّا ۚ رَبَّنَا فَٱغْفِرْ لَنَا ذُنُوبَنَا وَكَفِّرْ عَنَّا سَيِّـَٔاتِنَا وَتَوَفَّنَا مَعَ ٱلْأَبْرَارِۚ",
+                "رَّبَّن[o[َآ] إِ[g[نّ]َنَا سَمِعْنَا مُنَادِ[a:2505[يًا ي]ُنَادِى لِلْإِيمَ[n[ـٰ]نِ أَنْ ءَامِنُو[s[اْ] بِرَبِّكُمْ فَـَٔـامَ[g[نّ]َا‌ۚ رَبَّنَا فَ[h:1791[ٱ]غْفِرْ لَنَا ذُنُوبَنَا وَكَفِّرْ عَ[g[نّ]َا سَيِّـَٔـاتِنَا وَتَوَفَّنَا مَعَ [h:2506[ٱ]لْأَ[q:2507[بْ]ر[p[َا]رِ",
+                listOf("بِرَبِّكُمْ", "وَكَفِّرْ", "سَيِّـَٔاتِنَا")
+            ),
+            // TC-AR-003: Ali 'Imran 3:195 (includes Sayyi'atihim and Thawaban tanwin + small low meem ۭ)
+            Triple(
+                "فَٱسْتَجَابَ لَهُمْ رَبُّهُمْ أَنِّى لَآ أُضِيعُ عَمَلَ عَٰمِلٍۢ مِّنكُم مِّن ذَكَرٍ أَوْ أُنثَىٰ ۖ بَعْضُكُم مِّنۢ بَعْضٍۢ ۖ فَٱلَّذِينَ هَاجَرُوا۟ وَأُخْرِجُوا۟ مِن دِيَٰرِهِمْ وَأُوذُوا۟ فِى سَبِيلِى وَقَٰتَلُوا۟ وَقُتِلُوا۟ لَأُكَفِّرَنَّ عَنْهُمْ سَيِّـَٔاتِهِمْ وَلَأُدْخِلَنَّهُمْ جَنَّٰتٍۢ تَجْرِى مِن تَحْتِهَا ٱلْأَنْهَٰرُ ثَوَابًۭا مِّنْ عِندِ ٱللَّهِ ۗ وَٱللَّهُ عِندَهُۥ حُسْنُ ٱلثَّوَابِ",
+                "فَ[h:9999[ٱ]سْتَجَابَ لَهُمْ رَبُّهُمْ أَ[g[نّ]ِى ل[o[َآ] أُضِيعُ عَمَلَ عَ[n[ـٰ]مِ[a:2510[لٍ م]ِّ[f:344[نك][w:431[ُم م]ِّ[f:2511[ن ذ]َكَرٍ أَوْ أُ[f:1867[نث]َىٰ‌ۖ بَعْضُك[w:2512[ُم م]ّ[i:1862[ِنۢ ب]َعْ[f:2513[ضٍ‌ۖ ف]َ[h:2514[ٱ]لَّذِينَ هَاجَرُو[s[اْ] وَأُخْرِجُو[s[اْ] مِ[f:432[ن د]ِيَ[n[ـٰ]رِهِمْ وَأُوذُو[s[اْ] فِى سَبِيلِى وَقَ[n[ـٰ]تَلُو[s[اْ] وَقُتِلُو[s[اْ] لَأُكَفِّرَ[g[نّ]َ عَنْهُمْ سَيِّـَٔـاتِهِمْ وَلَأُ[q:2515[دْ]خِلَ[g[نّ]َهُمْ جَ[g[نّ]َ[n[ـٰ][f:119[تٍ ت]َ[q:120[جْ]رِى مِ[f:121[ن ت]َحْتِهَا [h:122[ٱ]لْأَنْهَ[n[ـٰ]رُ ثَوَا[a:2516[بًا م]ِّنْ عِ[f:398[ند]ِ [h:399[ٱ]للَّهِ‌ۗ وَ[h:72[ٱ]للَّهُ عِ[f:719[ند]َهُ[n[ۥ] حُسْنُ [h:2517[ٱ][l[ل]ثَّو[p[َا][q[ب]ِ",
+                listOf("سَيِّـَٔاتِهِمْ", "ثَوَابًۭا", "أَنِّى")
+            ),
+            // TC-AR-004: Ali 'Imran 3:199
+            Triple(
+                "وَإِنَّ مِنْ أَهْلِ ٱلْكِتَٰبِ لَمَن يُؤْمِنُ بِٱللَّهِ وَمَآ أُنزِلَ إِلَيْكُمْ وَمَآ أُنزِلَ إِلَيْهِمْ خَٰشِعِينَ لِلَّهِ لَا يَشْتَرُونَ بِـَٔايَٰتِ ٱللَّهِ ثَمَنًۭا قَلِيلًا ۗ أُو۟لَٰٓئِكَ لَهُمْ أَجْرُهُمْ عِندَ رَبِّهِمْ ۗ إِنَّ ٱللَّهَ سَرِيعُ ٱلْحِسَابِ",
+                "وَإِ[g[نّ]َ مِنْ أَهْلِ [h:545[ٱ]لْكِتَ[n[ـٰ]بِ لَم[a:2527[َن ي]ُؤْمِنُ بِ[h:32[ٱ]للَّهِ وَم[o[َآ] أُ[f:17[نز]ِلَ إِلَيْكُمْ وَم[o[َآ] أُ[f:17[نز]ِلَ إِلَيْهِمْ خَ[n[ـٰ]شِعِينَ لِلَّهِ لَا يَشْتَرُونَ بِـَٔـايَ[n[ـٰ]تِ [h:322[ٱ]للَّهِ ثَمَ[f:208[نًا ق]َلِيلاً‌ۗ أُ[s[وْ]لَ[o[ـٰٓ]ئِكَ لَهُمْ أَ[q:331[جْ]رُهُمْ عِ[f:264[ند]َ رَبِّهِمْ‌ۗ إِ[g[نّ]َ [h:80[ٱ]للَّهَ سَرِيعُ [h:1112[ٱ]لْحِس[p[َا][q[ب]ِ",
+                listOf("رَبِّهِمْ")
+            )
+        )
+
+        cases.forEach { (display, tags, targets) ->
+            val withTajwid = TajwidParser.buildColoredAyahText(display, tags, enableTajwid = true, baseTextColor = Color.White)
+            val withoutTajwid = TajwidParser.buildColoredAyahText(display, tags, enableTajwid = false, baseTextColor = Color.White)
+            assertEquals(display, withTajwid.text)
+            assertEquals(display, withoutTajwid.text)
+            targets.forEach { target ->
+                assertTrue("Target '$target' missing in output", withTajwid.text.contains(target))
+            }
+            assertNoSplitCombiningClusters(withTajwid)
+        }
+    }
+
+    @Test
+    fun GIVEN_syntheticCombiningMarksEmptyAndMixedText_WHEN_formatting_THEN_idempotentAndClusterSafe() {
+        val empty = TajwidParser.buildColoredAyahText("", null, enableTajwid = true, baseTextColor = Color.White)
+        assertEquals("", empty.text)
+
+        val synthetic = "بَّ بِّ بُّ | بَّ بِّ بُّ | بً بٍ بٌ | بْ بۡ | مَٰنِ | QS 2:285 رَّبِّهِۦ (rabbihi)"
+        val tagged = "[g[مّ]]َٰنِ [q[قْ]] QS 2:285 [u[ر]]َّبِّهِۦ"
+        val firstPass = TajwidParser.buildColoredAyahText(synthetic, null, enableTajwid = true, baseTextColor = Color.White)
+        val secondPass = TajwidParser.buildColoredAyahText(firstPass.text, null, enableTajwid = true, baseTextColor = Color.White)
+        assertEquals(synthetic, firstPass.text)
+        assertEquals(firstPass.text, secondPass.text)
+        assertNoSplitCombiningClusters(firstPass)
+
+        // Verify explicit kasrah U+0650 and shaddah U+0651 preservation in both orders
+        assertTrue(synthetic.contains("ب\u0651\u0650"))
+        assertTrue(synthetic.contains("ب\u0650\u0651"))
+        assertTrue(synthetic.contains("ب\u0651\u064E"))
+
+        val withMixedTags = TajwidParser.buildColoredAyahText("مَٰنِ قْ QS 2:285 رَّبِّهِۦ", tagged, enableTajwid = true, baseTextColor = Color.White)
+        assertEquals("مَٰنِ قْ QS 2:285 رَّبِّهِۦ", withMixedTags.text)
+        assertNoSplitCombiningClusters(withMixedTags)
+    }
+
+    private fun assertNoSplitCombiningClusters(annotated: androidx.compose.ui.text.AnnotatedString) {
+        annotated.spanStyles.forEach { span ->
+            if (!(span.start == 0 && span.end == annotated.text.length)) {
+                assertFalse(
+                    "Span starts on combining mark at ${span.start}: '${annotated.text.substring(span.start, span.end)}'",
+                    isNonWaqafCombining(annotated.text[span.start])
+                )
+                if (span.end < annotated.text.length) {
+                    assertFalse(
+                        "Span ends before trailing harakat at ${span.end}: '${annotated.text.substring(span.start, span.end)}'",
+                        isNonWaqafCombining(annotated.text[span.end])
+                    )
+                }
+            }
+        }
+        annotated.getStringAnnotations(TajwidParser.TAJWID_ANNOTATION, 0, annotated.length).forEach { ann ->
+            assertFalse("Annotation starts on combining mark at ${ann.start}", isNonWaqafCombining(annotated.text[ann.start]))
+            if (ann.end < annotated.text.length) {
+                assertFalse("Annotation splits before trailing harakat at ${ann.end}", isNonWaqafCombining(annotated.text[ann.end]))
+            }
+        }
+    }
+
     private fun isNonWaqafCombining(ch: Char): Boolean {
         val type = Character.getType(ch)
         val isCombining = type == Character.NON_SPACING_MARK.toInt() ||
