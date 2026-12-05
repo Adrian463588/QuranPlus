@@ -13,8 +13,8 @@ android {
         applicationId = "com.quranplus.app"
         minSdk = 32
         targetSdk = 35
-        versionCode = 15
-        versionName = "1.0.14"
+        versionCode = 16
+        versionName = "1.0.15"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {
@@ -122,7 +122,7 @@ dependencies {
     testImplementation(libs.kotlinx.coroutines.test)
     testImplementation(libs.turbine)
     testImplementation(libs.mockk)
-    testImplementation("org.json:json:20240303") // Android's JSON parser is a stub in JVM unit tests.
+    testImplementation(libs.org.json) // Android's JSON parser is a stub in JVM unit tests.
 
     // Android Testing & Debugging
     androidTestImplementation(libs.androidx.junit)

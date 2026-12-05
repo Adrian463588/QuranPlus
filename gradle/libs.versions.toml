@@ -24,6 +24,7 @@ mockk = "1.13.14"
 work = "2.10.0"
 onnx = "1.22.0"
 media3 = "1.5.1"
+orgJson = "20240303"
 
 [libraries]
 # AndroidX Core & Lifecycle
@@ -85,6 +86,7 @@ turbine = { group = "app.cash.turbine", name = "turbine", version.ref = "turbine
 mockk = { group = "io.mockk", name = "mockk", version.ref = "mockk" }
 androidx-junit = { group = "androidx.test.ext", name = "junit", version.ref = "junitVersion" }
 androidx-espresso-core = { group = "androidx.test.espresso", name = "espresso-core", version.ref = "espressoCore" }
+org-json = { group = "org.json", name = "json", version.ref = "orgJson" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }
