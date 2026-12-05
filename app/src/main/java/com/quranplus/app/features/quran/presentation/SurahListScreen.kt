@@ -705,9 +705,9 @@ fun ReadingMarkersBanner(
         val single = markers.first()
         ReadingMarkerBanner(
             marker = single,
-            order = 1,
             onClick = { onMarkerClick(single) },
-            modifier = modifier
+            modifier = modifier,
+            order = 1
         )
         return
     }
@@ -815,9 +815,9 @@ fun ReadingMarkersBanner(
 @Composable
 fun ReadingMarkerBanner(
     marker: QuranMarker,
-    order: Int = 1,
     onClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    order: Int = 1
 ) {
     val markerColor = QuranColors.getMarkerColor(marker.colorIndex)
     Card(

@@ -852,9 +852,9 @@ fun HadithReadingMarkersBanner(
         val single = markers.first()
         HadithReadingMarkerBanner(
             marker = single,
-            order = 1,
             onClick = { onClick(single) },
-            modifier = modifier
+            modifier = modifier,
+            order = 1
         )
         return
     }
@@ -969,9 +969,9 @@ fun HadithReadingMarkersBanner(
 @Composable
 fun HadithReadingMarkerBanner(
     marker: HadithMarker,
-    order: Int = 1,
     onClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    order: Int = 1
 ) {
     val markerColor = QuranColors.getMarkerColor(marker.colorIndex)
     Card(

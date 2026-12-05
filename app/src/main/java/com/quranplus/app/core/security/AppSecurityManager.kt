@@ -192,26 +192,20 @@ class AppSecurityManager(
                     ctx.packageName,
                     PackageManager.PackageInfoFlags.of(PackageManager.GET_SIGNING_CERTIFICATES.toLong())
                 )
-            } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            } else {
                 @Suppress("DEPRECATION")
                 ctx.packageManager.getPackageInfo(ctx.packageName, PackageManager.GET_SIGNING_CERTIFICATES)
-            } else {
-                @Suppress("DEPRECATION")
-                ctx.packageManager.getPackageInfo(ctx.packageName, PackageManager.GET_SIGNATURES)
             }
 
-            val signatures = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-                val signingInfo = packageInfo.signingInfo
-                if (signingInfo != null) {
-                    if (signingInfo.hasMultipleSigners()) {
-                        signingInfo.apkContentsSigners
-                    } else {
-                        signingInfo.signingCertificateHistory
-                    }
-                } else null
+            val signingInfo = packageInfo.signingInfo
+            val signatures = if (signingInfo != null) {
+                if (signingInfo.hasMultipleSigners()) {
+                    signingInfo.apkContentsSigners
+                } else {
+                    signingInfo.signingCertificateHistory
+                }
             } else {
-                @Suppress("DEPRECATION")
-                packageInfo.signatures
+                null
             }
 
             signatures?.map { sha256Hex(it.toByteArray()) } ?: emptyList()

@@ -40,6 +40,7 @@ import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -70,7 +71,7 @@ fun BookmarksScreen(
     onHadithBookmarkClick: (String, Int) -> Unit = { _, _ -> },
     onHadithBookmarkWithSchemeClick: ((String, Int, String?) -> Unit)? = null
 ) {
-    var selectedTab by remember { mutableStateOf(0) }
+    var selectedTab by remember { mutableIntStateOf(0) }
     val bookmarksState by viewModel.bookmarksState.collectAsStateWithLifecycle()
     val bookmarkSort by viewModel.bookmarkSort.collectAsStateWithLifecycle()
     val hadithBookmarks = hadithViewModel?.hadithBookmarks?.collectAsStateWithLifecycle()?.value ?: emptyList()
